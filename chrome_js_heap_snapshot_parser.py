@@ -1,11 +1,40 @@
 # Copyright 2013 The Chromium Authors. All rights reserved.
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
+# Source - https://chromium.googlesource.com/experimental/chromium/src/+/refs/wip/hartmanng/uiworker/tools/telemetry/telemetry/core/heap
+
 import json
 import live_heap_object
 import retaining_edge
 
 class ChromeJsHeapSnapshotParser(object):
+  """
+   Parser for the heap snapshot.
+
+    The heap snapshot JSON format is defined by HeapSnapshotJSONSerializer in V8.
+    The snapshot contains a list of integers describing nodes (types, names, etc.)
+    and a list of integers describing edges (types, the node the edge points to,
+    etc.) and a string table. All strings are expressed as indices to the string
+    table.
+    In addition, the snapshot contains meta information describing the data fields
+    for nodes and the data fields for edges.
+    Attributes:
+      node_dict: {int -> LiveHeapObject}, maps integer ids to LiveHeapObject objects.
+      _node_list: [int], the raw node data of the heap snapshot.
+      _edge_list: [int], the raw edge data of the heap snapshot.
+      _node_types: [str], the possible node types in the heap snapshot.
+      _edge_types: [str], the possible edge types in the heap snapshot.
+      _node_type_ix: int, index of the node type field.
+      _node_name_ix: int, index of the node name field.
+      _node_id_ix: int, index of the node id field.
+      _node_edge_count_ix: int, index of the node edge count field.
+      _node_field_count: int, number of node fields.
+      _edge_type_ix: int, index of the edge type field.
+      _edge_name_or_ix_ix: int, index of the "edge name or index" field.
+      _edge_to_node_ix: int, index of the "to node for an edge" field.
+      _edge_field_count: int, number of edge fields.
+  """
+
   def __init__(self, raw_data):
     heap = json.loads(raw_data)
     self.node_dict = {}

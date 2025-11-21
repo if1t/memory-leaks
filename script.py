@@ -1,4 +1,12 @@
 from chrome_js_heap_snapshot_parser import ChromeJsHeapSnapshotParser
+import sys
+
+
+def parse_heap_snapshot(file_path):
+    with open(file_path, 'r', encoding='utf-8') as file:
+        file_string = file.read()
+        return ChromeJsHeapSnapshotParser(file_string)
+
 
 def find_leaked_objects(parser1, parser2):
     node_dict1 = parser1.node_dict
@@ -11,21 +19,62 @@ def find_leaked_objects(parser1, parser2):
 
     return leaked_objects
 
+
+def build_parent_child_pairs(nodes):
+    pairs = []
+    for object_id, node in nodes.items():
+        for edge in node.edges_to:
+            parent_node = edge.from_object
+            link_string = f"{node.class_name} — {parent_node.class_name}"
+            pairs.append({
+                'parent_id': parent_node.object_id,
+                'child_id': object_id,
+                'link_string': link_string,
+                # 'source': node.string
+            })
+
+    return pairs
+
+
+def find_common_pairs(all_pairs_list):
+    if not all_pairs_list:
+        return []
+
+    common = {pair['link_string'] for pair in all_pairs_list[0]}
+
+    for pairs in all_pairs_list[1:]:
+        common &= {pair['link_string'] for pair in pairs}
+
+    return [pair for pair in all_pairs_list[0] if pair['link_string'] in common]
+
+
+def print_results(pairs, snapshot_paths):
+    print(f"\nFound {len(pairs)} suspicious memory leak pairs:")
+
+    for pair in pairs:
+        print(f"Объект: {pair['link_string']}, {{{pair['child_id']}}}, {{{pair['parent_id']}}} ")
+
+    print(f"Снэпшот: {snapshot_paths[-1]}\n")
+
+
 def main():
-    with open('assets/contractor-before-waybill.heapsnapshot', 'r', encoding='utf-8') as file1:
-        file_string1 = file1.read()
+    if len(sys.argv) < 3:
+        print("Usage: python script.py <snapshot1> <snapshot2> [snapshot3] [snapshot4]")
+        sys.exit(1)
 
-        parsed1 = ChromeJsHeapSnapshotParser(file_string1)
-        print(parsed1)
-        
-    with open('assets/contractor-after-waybill.heapsnapshot', 'r', encoding='utf-8') as file2:
-        file_string2 = file2.read()
+    snapshot_paths = sys.argv[1:]
 
-        parsed2 = ChromeJsHeapSnapshotParser(file_string2)
-        print(parsed2)
-        
-    leaked_nodes = find_leaked_objects(parsed1, parsed2)
-    print(leaked_nodes)
+    parsers = [parse_heap_snapshot(path) for path in snapshot_paths]
+
+    all_pairs_list = []
+    for i in range(len(parsers) - 1):
+        leaked_nodes = find_leaked_objects(parsers[i], parsers[i + 1])
+        pairs = build_parent_child_pairs(leaked_nodes)
+        all_pairs_list.append(pairs)
+
+    common_pairs = find_common_pairs(all_pairs_list)
+    print_results(common_pairs, snapshot_paths)
+
 
 if __name__ == '__main__':
     main()
