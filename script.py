@@ -30,7 +30,7 @@ def build_parent_child_pairs(nodes):
                 'parent_id': parent_node.object_id,
                 'child_id': object_id,
                 'link_string': link_string,
-                # 'source': node.string
+                'context': node.string
             })
 
     return pairs
@@ -49,17 +49,20 @@ def find_common_pairs(all_pairs_list):
 
 
 def print_results(pairs, snapshot_paths):
-    print(f"\nFound {len(pairs)} suspicious memory leak pairs:")
+    print(f"\nНайдено {len(pairs)} утечек памяти")
 
     for pair in pairs:
         print(f"Объект: {pair['link_string']}, {{{pair['child_id']}}}, {{{pair['parent_id']}}} ")
+
+        if pair['context'] != '':
+            print(f"  контекст: {pair['context']}")
 
     print(f"Снэпшот: {snapshot_paths[-1]}\n")
 
 
 def main():
     if len(sys.argv) < 3:
-        print("Usage: python script.py <snapshot1> <snapshot2> [snapshot3] [snapshot4]")
+        print("Использование: python script.py <snapshot1> <snapshot2> [snapshot3] [snapshot4]")
         sys.exit(1)
 
     snapshot_paths = sys.argv[1:]
